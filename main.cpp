@@ -1,80 +1,130 @@
 #include <iostream>
-#include "fila.h"
-#include "tads.h"
-#include <ctime>
+#include "fila.hpp"
+#include "tads.hpp"
 using namespace std;
 
-int main(){
+#define MAX_GUICHES 50
 
-    srand(time(NULL));
-    
-    
+int main() {
+    // Cada posição do vetor representa uma fila de um guichê
+    Fila<Torcedor> filasSocio[MAX_GUICHES];
+    Fila<Torcedor> filasNormal[MAX_GUICHES];
 
-    int qtdGuichesSocio = 0;
-    int qtdGuichesNormal = 0;
-    int cargaInicial = 0;
-    int chegadaPorTempo = 0;
-    int tempoSimulacao = 0;
+    int qtdGuichesSocio;
+    int qtdGuichesNormal;
+    int cargaInicial;
+    int chegadaPorTempo;
+    int tempoSimulacao;
+    int proximoId = 1;
 
-    int opcao = 0;
-    int a;
+    cout << "Qtd. de guiches socio-torcedor: ";
+    cin >> qtdGuichesSocio;
 
-    do{ 
-        cout<<"Digite as informações para a simulação abaixo"<<endl<<endl;
-        cout << "Qtd. de guiches socio-torcedor: ";
-        cin >> qtdGuichesSocio;
+    cout << "Qtd. de guiches normal: ";
+    cin >> qtdGuichesNormal;
 
-        cout << "Qtd. de guiches normal: ";
-        cin >> qtdGuichesNormal;
+    cout << "Qtd. de pessoas na carga inicial: ";
+    cin >> cargaInicial;
 
-        cout << "Qtd. de pessoas aguardando antes do inicio (carga inicial): ";
-        cin >> cargaInicial;
+    cout << "Qtd. de pessoas que chegam por unidade de tempo: ";
+    cin >> chegadaPorTempo;
 
-        cout << "Qtd. de pessoas que chegam por unidade de tempo: ";
-        cin >> chegadaPorTempo;
+    cout << "Qtd. de unidades de tempo da simulacao: ";
+    cin >> tempoSimulacao;
 
-        cout << "Qtd. de unidades de tempo da simulacao: ";
-        cin >> tempoSimulacao;
-        
+    // Limita a quantidade para não passar do tamanho do vetor fixo
+    if (qtdGuichesSocio > MAX_GUICHES) {
+        qtdGuichesSocio = MAX_GUICHES;
+    }
 
-        system("clear");
-        cout<<"Gerar simulação? (1/2)";
-        cin>>a;
+    if (qtdGuichesNormal > MAX_GUICHES) {
+        qtdGuichesNormal = MAX_GUICHES;
+    }
 
-        switch (a) {
-            case 1:
-                Fila<guicheNormal> filaNormal;
-                Fila<guicheSocio> filaSocio;
-                iniciaFila(filaNormal);
-                iniciaFila(filaSocio);
+    // Inicializa todas as filas dos guichês de sócio
+    for (int i = 0; i < qtdGuichesSocio; i++) {
+        inicializaFila(filasSocio[i]);
+    }
 
-                montaFilaSocio(qtdGuichesSocio, filaSocio);
-                montaFilaNormal(qtdGuichesNormal, filaNormal);
+    // Inicializa todas as filas dos guichês normais
+    for (int i = 0; i < qtdGuichesNormal; i++) {
+        inicializaFila(filasNormal[i]);
+    }
 
-                for (int tempo = 1; tempo <= tempoSimulacao; tempo++) {
-                    cin.get(); // espera ENTER
+    // Distribui a carga inicial antes da simulação começar
+    distribuirTorcedores(
+        cargaInicial,
+        filasSocio,
+        qtdGuichesSocio,
+        filasNormal,
+        qtdGuichesNormal,
+        proximoId
+    );
 
-                    // 1. diminuir tempo de atendimento dos primeiros das filas
-                    // 2. remover quem terminou atendimento
-                    // 3. gerar novas pessoas
-                    // 4. colocar cada pessoa na menor fila adequada
-                    // 5. imprimir estado das filas
-                }
-                break;
-            case 2:
-                cout << "Adeus" << endl;
-                opcao = 0;
-            break;
-            default:
-                cout << "Esse comando não existe" << endl;
-                opcao = 0;
-        }
+    // Limpa o ENTER que ficou no buffer depois do cin
+    cin.ignore();
 
+    // Mostra o estado inicial das filas
+    imprimirFilasLadoALado(
+        filasSocio,
+        qtdGuichesSocio,
+        filasNormal,
+        qtdGuichesNormal
+    );
 
+    // Laço principal da simulação
+    for (int tempo = 1; tempo <= tempoSimulacao; tempo++) {
+        cout << endl;
+        cout << "Pressione ENTER para passar para a unidade de tempo " << tempo << "...";
+        cin.get();
 
-    } while(opcao != 0);
+        cout << endl << "Unidade de tempo: " << tempo << endl;
 
+        // Primeiro os atendimentos em andamento avançam
+        atualizarAtendimento(filasSocio, qtdGuichesSocio);
+        atualizarAtendimento(filasNormal, qtdGuichesNormal);
 
-    
+        // Depois novas pessoas chegam e escolhem a menor fila
+        distribuirTorcedores(
+            chegadaPorTempo,
+            filasSocio,
+            qtdGuichesSocio,
+            filasNormal,
+            qtdGuichesNormal,
+            proximoId
+        );
+
+        // Mostra as filas atualizadas após essa unidade de tempo
+        imprimirFilasLadoALado(
+            filasSocio,
+            qtdGuichesSocio,
+            filasNormal,
+            qtdGuichesNormal
+        );
+    }
+
+    // Soma todos os torcedores que ainda ficaram esperando
+    int totalFinal = totalTorcedores(filasSocio, qtdGuichesSocio)
+                  + totalTorcedores(filasNormal, qtdGuichesNormal);
+
+    int totalFilas = qtdGuichesSocio + qtdGuichesNormal;
+
+    cout << endl;
+    cout << "=========== RESULTADO FINAL ===========" << endl;
+
+    // Calcula a média de torcedores esperando por fila
+    if (totalFilas > 0) {
+        float media = (float) totalFinal / totalFilas;
+
+        cout << "Total de torcedores esperando: " << totalFinal << endl;
+        cout << "Media de torcedores esperando por fila: " << media << endl;
+    } else {
+        cout << "Nenhum guiche foi criado." << endl;
+    }
+
+    // Libera a memória dinâmica usada pelos nós das filas
+    liberarTodasFilas(filasSocio, qtdGuichesSocio);
+    liberarTodasFilas(filasNormal, qtdGuichesNormal);
+
     return 0;
 }
